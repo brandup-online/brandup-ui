@@ -41,8 +41,8 @@
 		"@brandup/ui-helpers": "file:../brandup-ui-helpers"
 	},
 	"devDependencies": {
-		"tsdown": "^0.23.0",
-		"tslib": "^2.8.1",
+		"tsdown": "^0.23.10",
+		"tslib": "^2.9.1",
 		"typescript": "^7.0.2"
 	},
 	"files": [

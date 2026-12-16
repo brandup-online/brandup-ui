@@ -32,7 +32,7 @@ export default defineConfig([
 		outDir: "dist",
 		platform: "neutral",
 		outExtensions: () => ({ dts: ".d.ts" }),
-		dts: { emitDtsOnly: true },
+		dts: { dtsOnly: true },
 		clean: false
 	}
 ]);
