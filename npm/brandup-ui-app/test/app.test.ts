@@ -407,6 +407,35 @@ it("startup loading is cleared even if onStared throws (first navigation runs fi
 	appElem.remove();
 });
 
+// Safari < 17.4 has no AbortSignal.any: without the polyfill the first navigation threw
+// before the state middleware ran, and the app stayed "loading" for good.
+it("runs in a runtime without AbortSignal.any", async () => {
+	setLocation("http://localhost/");
+
+	const native = AbortSignal.any;
+	delete (AbortSignal as { any?: unknown }).any;
+
+	try {
+		let Builder!: typeof ApplicationBuilder;
+		jest.isolateModules(() => { Builder = require("../source/builder").ApplicationBuilder; });
+
+		const app = new Builder({}).build({ basePath: "/" });
+		const appElem = DOM.tag("div");
+		document.body.appendChild(appElem);
+
+		await app.run({}, appElem);
+
+		expect(appElem.classList.contains("bp-state-loading")).toBe(false);
+		expect(appElem.classList.contains("bp-state-loaded")).toBe(true);
+
+		await app.destroy().catch(() => { });
+		appElem.remove();
+	}
+	finally {
+		AbortSignal.any = native;
+	}
+});
+
 interface TestAppModel extends ApplicationModel {
 	userId: string;
 }

@@ -163,4 +163,6 @@ An opt-in, side-effect-only entry point fills in `AbortSignal` APIs that older r
 import "@brandup/ui-helpers/polyfill";
 ```
 
+`@brandup/ui-app` and `@brandup/ui-ajax` import it themselves, since navigation and every request rely on `AbortSignal.any` (Safari 17.4+) and `AbortSignal.timeout` (Safari 16+); apps built on them need no import of their own.
+
 Each implementation installs only when missing, so native behaviour is preserved where available. Types ship with the TypeScript `ESNext` lib; this module provides just the runtime. It is excluded from tree-shaking (`sideEffects`), so a bare import is never dropped by the bundler.

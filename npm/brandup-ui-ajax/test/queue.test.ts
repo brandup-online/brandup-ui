@@ -376,3 +376,29 @@ it("per-request cancel signal already aborted: rejected without calling request(
 
 	expect(mockRequest).not.toHaveBeenCalled();
 });
+
+// Safari < 17.4 has no AbortSignal.any, which the queue uses to combine its own abort
+// with the caller's cancel signal.
+it("runs a cancellable request in a runtime without AbortSignal.any", () => {
+	const native = AbortSignal.any;
+	delete (AbortSignal as { any?: unknown }).any;
+
+	try {
+		let Queue!: typeof AjaxQueue;
+		let isolatedRequest!: jest.MockedFunction<typeof request>;
+		jest.isolateModules(() => {
+			Queue = require("../source/queue").AjaxQueue;
+			isolatedRequest = require("../source/request").request;
+		});
+		isolatedRequest.mockImplementationOnce(() => new Promise(() => { }));
+
+		const queue = new Queue();
+		expect(() => queue.push({ url: "/" }, new AbortController().signal)).not.toThrow();
+		expect(isolatedRequest).toHaveBeenCalledTimes(1);
+
+		queue.destroy();
+	}
+	finally {
+		AbortSignal.any = native;
+	}
+});

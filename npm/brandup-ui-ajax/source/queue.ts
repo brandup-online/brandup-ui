@@ -1,3 +1,5 @@
+// The queue combines its own abort with the caller's cancel signal via AbortSignal.any (Safari 17.4+).
+import "@brandup/ui-helpers/polyfill";
 import { AjaxRequest, AjaxResponse } from "./types";
 import { request } from "./request";
 

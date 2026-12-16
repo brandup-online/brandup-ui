@@ -274,3 +274,24 @@ it("state is passed through to the response", async () => {
 		expect(res.state).toEqual({ id: 42 });
 	} finally { restore(); }
 });
+
+// ── runtimes without AbortSignal.any / AbortSignal.timeout (Safari < 17.4 / < 16) ──
+
+it("works in a runtime without AbortSignal.any and AbortSignal.timeout", async () => {
+	const native = { any: AbortSignal.any, timeout: AbortSignal.timeout };
+	delete (AbortSignal as { any?: unknown }).any;
+	delete (AbortSignal as { timeout?: unknown }).timeout;
+
+	const restore = mockFetch(() => textResponse("ok", "text/plain"));
+	try {
+		let isolated!: typeof request;
+		jest.isolateModules(() => { isolated = require("../source/request").request; });
+
+		const res = await isolated({ url: "http://localhost/" }, new AbortController().signal);
+		expect(res.data).toBe("ok");
+	} finally {
+		restore();
+		AbortSignal.any = native.any;
+		AbortSignal.timeout = native.timeout;
+	}
+});

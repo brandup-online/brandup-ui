@@ -1,3 +1,6 @@
+// Navigation combines its abort signals with AbortSignal.any (Safari 17.4+). Imported here,
+// not in the index: with "sideEffects": false a bundler may skip a re-export-only index.
+import "@brandup/ui-helpers/polyfill";
 import { UIElement, initUICommands } from "@brandup/ui";
 import { EnvironmentModel, ApplicationModel, QueryParams } from "./types";
 import { Middleware, StartContext, StopContext, NavigateContext, SubmitContext, VisibilityContext, ContextData, SubmitOptions, NavigateOptions, NavigateAction, NavigateSource } from "./middlewares/base";

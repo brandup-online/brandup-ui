@@ -1,3 +1,6 @@
+// AbortSignal.timeout (Safari 16+) and AbortSignal.any (Safari 17.4+) guard every request.
+// Imported here, not in the index: with "sideEffects": false a bundler may skip a re-export-only index.
+import "@brandup/ui-helpers/polyfill";
 import { AjaxRequest, AjaxResponse, ResponseType } from "./types";
 import * as helpers from "./helpers";
 import internals from "./internals";
