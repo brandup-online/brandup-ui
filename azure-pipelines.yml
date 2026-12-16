@@ -156,6 +156,14 @@ stages:
                               displayName: "publish brandup-ui"
                               workingDirectory: "$(Pipeline.Workspace)/npmout/brandup-ui/package"
 
+                            # brandup-ui-helpers
+                            # Dependencies go first: ajax, app and i18n depend on it, and a package
+                            # published ahead of its dependency cannot be installed until that lands.
+
+                            - script: npm publish --userconfig "$(Pipeline.Workspace)/.npmrc"
+                              displayName: "publish brandup-ui-helpers"
+                              workingDirectory: "$(Pipeline.Workspace)/npmout/brandup-ui-helpers/package"
+
                             # brandup-ui-dom
 
                             - script: npm publish --userconfig "$(Pipeline.Workspace)/.npmrc"
@@ -167,12 +175,6 @@ stages:
                             - script: npm publish --userconfig "$(Pipeline.Workspace)/.npmrc"
                               displayName: "publish brandup-ui-ajax"
                               workingDirectory: "$(Pipeline.Workspace)/npmout/brandup-ui-ajax/package"
-
-                            # brandup-ui-helpers
-
-                            - script: npm publish --userconfig "$(Pipeline.Workspace)/.npmrc"
-                              displayName: "publish brandup-ui-helpers"
-                              workingDirectory: "$(Pipeline.Workspace)/npmout/brandup-ui-helpers/package"
 
                             # brandup-ui-app
 
