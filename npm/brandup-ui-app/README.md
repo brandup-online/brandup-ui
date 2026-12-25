@@ -238,7 +238,32 @@ The `redirect` method will always throw an exception with reason `NAV_OVERIDE_ER
 
 ## Navigation failures
 
-Listen for `brandup:navigationerror` on the application root. The event bubbles and exposes
-`detail.source` (`first`, `nav`, or `submit`) and the original `detail.reason`. For a POST submission initiated by a button, `detail.submitter` is the button. A rejected
-`nav()` still rejects with the same value. Validation, duplicate submits, cancellations and
-superseded navigations do not emit the event. Do not log raw exceptions or form data.
+The application dispatches `brandup:navigationerror` (`NAVIGATION_ERROR_EVENT`) once per failed navigation or form submission. `detail` carries:
+
+- `source` — `first`, `nav` or `submit`. Every form submission is `submit`, GET forms included, although they run as a navigation.
+  A redirect is a navigation of its own and fails as `nav`, a redirect after a submission too: the submission went through, and showing it as failed would invite a second one.
+  A GET form reaches `submit` through the options of `nav()`, so an override of `nav()` has to pass them on to keep it.
+- `reason` — the original rejection. A rejected `nav()` still rejects with the same value.
+- `form` — the submitted form, with or without a button.
+- `submitter` — the button that submitted the form, when there is one.
+
+A form submission dispatches the event from the form while the form is inside the application root, anything else from the root (`document.body` unless `run()` was given another element). The event bubbles, so one listener on the root sees every failure, and a form component can listen for its own:
+
+```TypeScript
+import { NAVIGATION_ERROR_EVENT } from "@brandup/ui-app";
+
+// One place for every failure of the page.
+document.body.addEventListener(NAVIGATION_ERROR_EVENT, e => {
+	if (e.detail.form)
+		showFormError(e.detail.form);
+	else
+		showToast("The page could not be loaded");
+});
+
+// Or a form component, for its own failures only.
+form.addEventListener(NAVIGATION_ERROR_EVENT, () => showFormError(form));
+```
+
+Validation, duplicate submits, cancellations and superseded navigations do not emit the event. Neither do startup failures of the `start` and `loaded` middlewares: `run()` rejects with them. To fall back to a full page load when a navigation fails, catch the failure in a `navigate` middleware, where `context.url` is at hand, as `@brandup/ui-website` does.
+
+The application logs only the kind of a failure, such as `nav error (TypeError)`. `reason` may carry private data: do not log it raw, nor the form data.
