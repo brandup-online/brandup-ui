@@ -18,6 +18,23 @@ export const APP_TYPENAME = "brandup-ui-app";
 /** Reason value thrown when a navigation is overridden (e.g. by a redirect). */
 export const NAV_OVERIDE_ERROR = "NavigationOveride";
 
+/** Bubbles from the application root once per failed navigation or form submission. */
+export const NAVIGATION_ERROR_EVENT = "brandup:navigationerror";
+
+export interface NavigationErrorDetail {
+	readonly source: NavigateSource;
+	/** Original rejection. May contain private data; never serialize blindly. */
+	readonly reason: unknown;
+	/** The button that initiated a form submission, when available. */
+	readonly submitter?: HTMLButtonElement;
+}
+
+declare global {
+	interface GlobalEventHandlersEventMap {
+		[NAVIGATION_ERROR_EVENT]: CustomEvent<NavigationErrorDetail>;
+	}
+}
+
 /**
  * Base application class.
  */
@@ -267,11 +284,18 @@ export class Application<TModel extends ApplicationModel = ApplicationModel> ext
 		const opt: NavigateOptions<TData> = (!options || typeof options === "string") ? { url: <string>options } : <NavigateOptions<TData>>options;
 		let { url = null, query, replace = false, scope = null, data = <TData>{}, abort, clickElem = null } = opt;
 
-		const navUrl = urlHelper.parseUrl(this.env.basePath, url);
-		if (query)
-			urlHelper.extendQuery(navUrl, query);
+		const isFirst = !this.__lastNav && !this.__execNav;
+		let navUrl: ParsedUrl;
+		try {
+			navUrl = urlHelper.parseUrl(this.env.basePath, url);
+			if (query)
+				urlHelper.extendQuery(navUrl, query);
+		}
+		catch (reason) {
+			this.__reportNavigationError(isFirst ? "first" : "nav", reason, abort);
+			throw reason;
+		}
 
-		let isFirst = !this.__lastNav && !this.__execNav;
 		let action: NavigateAction;
 		if (isFirst)
 			action = "first";
@@ -442,16 +466,17 @@ export class Application<TModel extends ApplicationModel = ApplicationModel> ext
 
 		form.classList.add(CONSTANTS.LoadingElementClass);
 
-		method = method.toUpperCase();
-
+		// Preparation can fail before nav or the submit middleware owns the failure.
+		let dispatched = false;
 		try {
-
+			method = method.toUpperCase();
 			if (method === "GET") {
 				const getUrl = urlHelper.parseUrl(this.env.basePath, url);
 				urlHelper.extendQuery(getUrl, new FormData(form));
 				if (query)
 					urlHelper.extendQuery(getUrl, query);
 
+				dispatched = true;
 				await this.nav({ url: getUrl.url, data: data, replace, abort: opt.abort });
 			}
 			else {
@@ -470,8 +495,14 @@ export class Application<TModel extends ApplicationModel = ApplicationModel> ext
 				};
 
 				const currentNav: ExecuteNav<this, TData> = { method: "submit", context, abort: base.navAbort, status: "work" };
+				dispatched = true;
 				await this.__execNavigate(currentNav, base.parentNav);
 			}
+		}
+		catch (reason) {
+			if (!dispatched)
+				this.__reportNavigationError("submit", reason, opt.abort, button ?? undefined);
+			throw reason;
 		}
 		finally {
 			form.classList.remove(CONSTANTS.LoadingElementClass);
@@ -567,6 +598,21 @@ export class Application<TModel extends ApplicationModel = ApplicationModel> ext
 		};
 	}
 
+	private __reportNavigationError(source: NavigateSource, reason: unknown, signal?: AbortSignal, submitter?: HTMLButtonElement) {
+		if (this.__abort.signal.aborted || signal?.aborted || (reason instanceof Error && reason.name === "AbortError"))
+			return;
+
+		// A failed redirect can reject before it supersedes the active navigation.
+		if (this.__execNav?.status === "work")
+			this.__execNav.reportedFailure = { reason };
+
+		console.error(`${source} error`);
+		this.element?.dispatchEvent(new CustomEvent<NavigationErrorDetail>(NAVIGATION_ERROR_EVENT, {
+			bubbles: true,
+			detail: { source, reason, submitter }
+		}));
+	}
+
 	private async __execNavigate(nav: ExecuteNav<this>, parent?: ExecuteNav<this>) {
 		if (parent)
 			parent.overide = nav;
@@ -602,10 +648,15 @@ export class Application<TModel extends ApplicationModel = ApplicationModel> ext
 			}
 			else {
 				nav.status = "error";
-				console.error(`${nav.method} ${nav.status} ${nav.context.url}: ${reason}`);
+				const submitter = (nav.context as Partial<SubmitContext>).button ?? undefined;
+				if (!nav.reportedFailure || nav.reportedFailure.reason !== reason)
+					this.__reportNavigationError(nav.context.source, reason, nav.context.abort, submitter);
 			}
 
 			throw reason;
+		}
+		finally {
+			delete nav.reportedFailure;
 		}
 	}
 }
@@ -621,6 +672,7 @@ interface ExecuteNav<TApp extends Application = Application, TData extends Conte
 	context: NavigateContext<TApp, TData>;
 	abort: AbortController;
 	status: ExecuteStatus;
+	reportedFailure?: { reason: unknown };
 	overide?: ExecuteNav<TApp, TData>;
 }
 

@@ -235,3 +235,10 @@ export class AuthMiddleware implements Middleware {
 ```
 
 The `redirect` method will always throw an exception with reason `NAV_OVERIDE_ERROR` constant and end the current navigation.
+
+## Navigation failures
+
+Listen for `brandup:navigationerror` on the application root. The event bubbles and exposes
+`detail.source` (`first`, `nav`, or `submit`) and the original `detail.reason`. For a POST submission initiated by a button, `detail.submitter` is the button. A rejected
+`nav()` still rejects with the same value. Validation, duplicate submits, cancellations and
+superseded navigations do not emit the event. Do not log raw exceptions or form data.
